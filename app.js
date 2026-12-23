@@ -51,10 +51,36 @@ app.get('/send', (req,res) => {
   }
 })
 
+// Telegram allows at most 4096 characters in one message
+const MAX_MESSAGE_LENGTH = 4000
+
+// Turn a POST body into readable message text:
+//  - plain text body                        -> sent as is
+//  - JSON with a string "text" or "message" -> that string (Slack style webhooks, e.g. NetAlertX)
+//  - any other JSON                         -> pretty printed
+const bodyToMessage = (body) => {
+  let message = ''
+  if (typeof body === 'string') {
+    message = body
+  }
+  else if (body && typeof body.text === 'string') {
+    message = body.text
+  }
+  else if (body && typeof body.message === 'string') {
+    message = body.message
+  }
+  else if (body && Object.keys(body).length > 0) {
+    message = JSON.stringify(body, null, 2)
+  }
+  message = message.replace(/\t/g, ' ').trim()
+  if (message.length > MAX_MESSAGE_LENGTH) {
+    message = message.slice(0, MAX_MESSAGE_LENGTH) + '\n(truncated)'
+  }
+  return message
+}
+
 app.post('/send', (req,res) => {
-  console.log(req.body)
-  const message = JSON.stringify(req.body)
-  console.log(JSON.stringify(message))
+  const message = bodyToMessage(req.body)
 
   if (message){
     bot.sendMessage(CHAT_ID,message)
